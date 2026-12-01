@@ -85,11 +85,11 @@ describe("F10 nonce expiry index", () => {
     expect(await claimServiceNonce(db, "nonce-A-0123456789abcdef", t + 1)).toBe(false);
     // A distinct nonce still claims.
     expect(await claimServiceNonce(db, "nonce-B-0123456789abcdef", t + 1)).toBe(true);
-    // Expired rows are purged by the per-claim DELETE.
+    // Expired rows are purged once the 5-minute purge throttle elapses.
     sqlite
       .query("INSERT INTO salesforce_self_oauth_internal_nonce VALUES (?, ?)")
       .run("expired-row", t - 1);
-    expect(await claimServiceNonce(db, "nonce-C-0123456789abcdef", t + 2)).toBe(true);
+    expect(await claimServiceNonce(db, "nonce-C-0123456789abcdef", t + 300)).toBe(true);
     expect(
       sqlite
         .query("SELECT COUNT(*) AS c FROM salesforce_self_oauth_internal_nonce WHERE nonce_hash='expired-row'")
@@ -99,7 +99,7 @@ describe("F10 nonce expiry index", () => {
     expect(
       (sqlite
         .query("SELECT COUNT(*) AS c FROM salesforce_self_oauth_internal_nonce WHERE expires_at = ?")
-        .get(t + 2 + SIG_NONCE_TTL_SEC) as { c: number }).c,
+        .get(t + 300 + SIG_NONCE_TTL_SEC) as { c: number }).c,
     ).toBe(1);
   });
 });

@@ -91,11 +91,11 @@ if (!bypassCache) {
 if (!globalData) {
   const b2CacheManager = createB2CacheManager(env);
   const snapshotOrg = options.authedOrgId || options.orgId;
-  const b2Snapshot = snapshotOrg
+  const b2Snapshot = snapshotOrg && !bypassCache
     ? await b2CacheManager.getLatestSnapshot(snapshotOrg, targetGlobalId).catch(() => null)
     : null;
   let resolved = false;
-  if (b2Snapshot && !bypassCache) {
+  if (b2Snapshot) {
     globalData = b2Snapshot;
     globalSource = "b2";
     resolved = true;
@@ -2266,6 +2266,9 @@ export default {
           options.includeAgentScript = true;
           options.includeAgentXml = true;
         }
+        if (options.format !== "zip" && request.headers.get("accept")?.includes("application/json")) {
+          options.format = "json";
+        }
 
         parseHeadersForAuth(request, options);
 
@@ -2377,8 +2380,7 @@ export default {
         }
 
         // 3. Return JSON or ZIP
-        const acceptHeader = request.headers.get("accept") || "";
-        if (options.format === "json" || acceptHeader.includes("application/json") && options.format !== "zip") {
+        if (options.format === "json") {
           const headers: Record<string, string> = {
             "Content-Type": "application/json",
             "X-Export-Timestamp": pkg.manifest.exportTimestamp,

@@ -426,11 +426,11 @@ export class D1Data360Cache {
     bucket: Map<string, MemoryCacheEntry<any>>,
     key: string,
     sql: string,
-    deleter: (key: string) => Promise<unknown>,
+    _deleter: (key: string) => Promise<unknown>,
     parse: (raw: string) => T,
     payloadCol = "data",
     expectedOrg?: string,
-    scope = "cache",
+    _scope = "cache",
   ): Promise<CacheRead<T> | null> {
     const now = Date.now();
     const mem = bucket.get(D1Data360Cache.memKey(key, expectedOrg));
@@ -448,16 +448,6 @@ export class D1Data360Cache {
 
       if (!row) return null;
       if (row.expires_at > 0 && row.expires_at < now) {
-        // Deleters report D1 failures as `false` instead of throwing, so the
-        // boolean — not just a rejection — is the staleness signal to observe.
-        try {
-          const swept = await deleter(key);
-          if (swept === false) {
-            logInvalidationFailure(scope, key, new Error("DELETE removed no row; the stale entry may persist"));
-          }
-        } catch (err) {
-          logInvalidationFailure(scope, key, err);
-        }
         return null;
       }
       const parsed = parse(row[payloadCol]);
